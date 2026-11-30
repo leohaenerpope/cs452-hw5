@@ -5,63 +5,143 @@
 #include <linux/fs.h>
 #include <linux/uaccess.h>
 #include <linux/cdev.h>
+#include <linux/mutex.h>
+#include <linux/string.h>
+
+MODULE_LICENSE("GPL");
+MODULE_DESCRIPTION("CS452 HW5: scanner");
+MODULE_AUTHOR("Professor Buffenbarger, Leo Haener-Pope");
 
 typedef struct {
   dev_t devno;
   struct cdev cdev;
-  char *s;
+  unsigned char sep[256];
 } Device;			/* per-init() data */
 
 typedef struct {
-  char *s;
+  unsigned char sep[256];
+  char *data;
+  size_t len, pos;
+  int owe_end;
+  int expect_seps;
+  struct mutex lock;
 } File;				/* per-open() data */
 
 static Device device;
 
 static int open(struct inode *inode, struct file *filp) {
-  File *file=(File *)kmalloc(sizeof(*file),GFP_KERNEL);
+  File *file=kzalloc(sizeof(*file),GFP_KERNEL);
   if (!file) {
-    printk(KERN_ERR "%s: kmalloc() failed\n",DEVNAME);
+    printk(KERN_ERR "%s: zmalloc() failed\n",DEVNAME);
     return -ENOMEM;
   }
-  file->s=(char *)kmalloc(strlen(device.s)+1,GFP_KERNEL);
-  if (!file->s) {
-    printk(KERN_ERR "%s: kmalloc() failed\n",DEVNAME);
-    kfree(file);
-    return -ENOMEM;
-  }
-  strcpy(file->s,device.s);
+  memcpy(file->sep,device.sep,sizeof(file->sep));
+  mutex_init(&file->lock);
   filp->private_data=file;
   return 0;
 }
 
 static int release(struct inode *inode, struct file *filp) {
   File *file=filp->private_data;
-  kfree(file->s);
+  kfree(file->data);
+  mutex_destroy(&file->lock);
   kfree(file);
   return 0;
 }
 
-static ssize_t read(struct file *filp,
-    char *buf,
-    size_t count,
-    loff_t *f_pos) { 
+static ssize_t read(struct file *filp, char __user *buf, size_t count, loff_t *f_pos) {
   File *file=filp->private_data;
-  char *p=file->s+*f_pos;       // where we left off
-  int n=strlen(p);
-  if (n==0)    return 0;        // done
-  if (n>count) n=count;         // too much
-  if (copy_to_user(buf,p,n)) {
-    printk(KERN_ERR "%s: copy_to_user() failed\n",DEVNAME);
-    return -EFAULT;
+  ssize_t ret;
+  size_t n=0;
+  mutex_lock(&file->lock);
+
+  if (count==0) { ret=0; goto out; }
+  if (file->pos==file->len && !file->owe_end) { ret=-ENODATA; goto out; }
+
+  while (file->pos+n<file->len && n<count && !file->sep[(unsigned char)file->data[file->pos+n]])
+    n++;
+
+  if (n>0) {
+    if (copy_to_user(buf,file->data+file->pos,n)) {
+      printk(KERN_ERR "%s: read(): copy_to_user() failed\n",DEVNAME);
+      ret=-EFAULT;
+      goto out;
+    }
+    file->pos+=n;
+    if (file->pos==file->len) file->owe_end=1;
+    ret=n;
+    goto out;
   }
-  *f_pos+=n;                    // where to continue
-  return n;
+  if (file->pos<file->len) file->pos++;
+  else file->owe_end=0;
+  ret=0;
+out:
+  mutex_unlock(&file->lock);
+  return ret;
 }
 
-static long ioctl(struct file *filp,
-    unsigned int cmd,
-    unsigned long arg) {
+
+// empty write after ioctl(0) makes sep set empty 
+static ssize_t write(struct file *filp, const char __user *buf,
+    size_t count, loff_t *f_pos) {
+  File *file=filp->private_data;
+  ssize_t ret=count;
+  mutex_lock(&file->lock);
+
+  if (file->expect_seps) {
+    unsigned char newsep[256]={0};
+    unsigned char chunk[64];
+    size_t done=0;
+    while (done<count) {
+      size_t n=min(count-done,sizeof(chunk));
+      size_t i;
+      if (copy_from_user(chunk,buf+done,n)) {
+        printk(KERN_ERR "%s: write(): copy_from_user() failed\n",DEVNAME);
+        ret=-EFAULT;
+        goto out;
+      }
+      for (i=0;i<n;i++) newsep[chunk[i]]=1;
+      done+=n;
+    }
+    memcpy(file->sep,newsep,sizeof(newsep));
+    file->expect_seps=0;
+  } else {
+    char *p=NULL;
+    if (count>0) {
+      p=kmalloc(count,GFP_KERNEL);
+      if (!p) {
+        printk(KERN_ERR "%s: write(): kmalloc(%zu) failed\n",DEVNAME,count);
+        ret=-ENOMEM;
+        goto out;
+      }
+      if (copy_from_user(p,buf,count)) {
+        printk(KERN_ERR "%s: write(): copy_from_user() failed\n",DEVNAME);
+        kfree(p);
+        ret=-EFAULT;
+        goto out;
+      }
+    }
+    kfree(file->data);
+    file->data=p;
+    file->len=count;
+    file->pos=0;
+    file->owe_end=0;
+  }
+out:
+  mutex_unlock(&file->lock);
+  return ret;
+}
+
+
+static long ioctl(struct file *filp, unsigned int cmd, unsigned long arg) {
+  File *file=filp->private_data;
+  if (cmd!=0) {
+    printk(KERN_ERR "%s: ioctl(): unsupported request %u\n",DEVNAME,cmd);
+    return -ENOTTY;
+  }
+  mutex_lock(&file->lock);
+  file->expect_seps=1;
+  mutex_unlock(&file->lock);
   return 0;
 }
 
@@ -69,23 +149,19 @@ static struct file_operations ops={
   .open=open,
   .release=release,
   .read=read,
+  .write=write,
   .unlocked_ioctl=ioctl,
   .owner=THIS_MODULE
 };
 
 static int __init my_init(void) {
-  const char *s="Hello world!\n";
+  const char *defs=" \t\n:";
   int err;
-  device.s=(char *)kmalloc(strlen(s)+1,GFP_KERNEL);
-  if (!device.s) {
-    printk(KERN_ERR "%s: kmalloc() failed\n",DEVNAME);
-    return -ENOMEM;
-  }
-  strcpy(device.s,s);
+  memset(device.sep,0,sizeof(device.sep));
+  for (; *defs; defs++) device.sep[(unsigned char)*defs]=1;
   err=alloc_chrdev_region(&device.devno,0,1,DEVNAME);
   if (err<0) {
     printk(KERN_ERR "%s: alloc_chrdev_region() failed\n",DEVNAME);
-    kfree(device.s);
     return err;
   }
   cdev_init(&device.cdev,&ops);
@@ -94,7 +170,6 @@ static int __init my_init(void) {
   if (err) {
     printk(KERN_ERR "%s: cdev_add() failed\n",DEVNAME);
     unregister_chrdev_region(device.devno,1);
-    kfree(device.s);
     return err;
   }
   printk(KERN_INFO "%s: init\n",DEVNAME);
@@ -104,7 +179,6 @@ static int __init my_init(void) {
 static void __exit my_exit(void) {
   cdev_del(&device.cdev);
   unregister_chrdev_region(device.devno,1);
-  kfree(device.s);
   printk(KERN_INFO "%s: exit\n",DEVNAME);
 }
 

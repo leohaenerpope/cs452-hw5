@@ -16,16 +16,20 @@ static void check(const char *name, const char *seps, size_t nseps, const char *
     size_t rl = 0;
     int fd = open("/dev/Scanner", O_RDWR);
     if (fd < 0) { perror("open"); fails++; return; }
-    if (seps) {
-        ioctl(fd, 0, 0);
-        write(fd, seps, nseps);
+
+    if (seps && (ioctl(fd, 0, 0) || write(fd, seps, nseps) != (ssize_t)nseps)) {
+        printf("FAIL %s: separator setup\n", name); fails++; close(fd); return;
     }
-    write(fd, data, dlen);
+    if (write(fd, data, dlen) != (ssize_t)dlen) {
+        printf("FAIL %s: data write\n", name); fails++; close(fd); return;
+    }
+
     for (long r; rl < sizeof res - 1 && (r = read(fd, buf, count)) >= 0;) {
         if (r == 0) res[rl++] = '|';
         else { memcpy(res + rl, buf, r); rl += r; }
     }
     close(fd);
+
     if (rl == elen && !memcmp(res, expect, elen)) printf("PASS %s\n", name);
     else {
         printf("FAIL %s: got '", name);
@@ -34,13 +38,8 @@ static void check(const char *name, const char *seps, size_t nseps, const char *
         printf("'\n");
         fails++;
     }
-    if (seps && (ioctl(fd, 0, 0) || write(fd, seps, nseps) != (ssize_t)nseps)) {
-        printf("FAIL %s: separator setup\n", name); fails++; close(fd); return;
-    }
-    if (write(fd, data, dlen) != (ssize_t)dlen) {
-        printf("FAIL %s: data write\n", name); fails++; close(fd); return;
-    }
 }
+
 
 int main(void) {
     check("basic",          S(":"), S("a:bc"),   100, S("a|bc|"));
