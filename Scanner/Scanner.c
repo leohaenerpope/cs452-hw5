@@ -6,10 +6,6 @@
 #include <linux/uaccess.h>
 #include <linux/cdev.h>
 
-MODULE_LICENSE("GPL");
-MODULE_DESCRIPTION("BSU CS 452 HW5");
-MODULE_AUTHOR("<buff@cs.boisestate.edu>");
-
 typedef struct {
   dev_t devno;
   struct cdev cdev;
