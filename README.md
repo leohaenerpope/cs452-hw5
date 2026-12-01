@@ -1,4 +1,4 @@
-# HW 4 - Whack-a-mole and Race Conditions
+# HW 5 - Driversity
 
 * Author: Leo Haener-Pope
 * Class: CS452 Section #002
@@ -6,40 +6,40 @@
 
 ## Overview
 
-This is a simple whack-a-mole style program that utilizes multithreading, mutexes, and the previous deq we have made.
+This is a kernel scanner that can read and write specified files in the kernel, splitting characters into tokens using a : separator character.
 
 ## Reflection
 
-This was a nice assignment for getting more used to multi-threaded programming in c. I think I have a decent understanding of multi-threaded programming, though I am definitely not confident at doing it, especially in c. It gave me a deeper understanding with using mutexes, and the c library functions for the multithreading and mutex functionality.
+This assignment showed a lot about working with kernel level code. First a non kernel scanner prototype was made to reflect the basics of what we were going to do with the scanner. Then, in Scanner.c, an actual kernel level scanner driver was implemented. This demonstrated a lot of difficulties that working with kernel level code brings. You have to be very careful of basically everything.
 
-It was a pretty straightforward assignment, which was nice because I think the subject it covers can definitely get super complicated easy. I ran into problems using the fltk library for getting the window pop up. It was working okay when I first started the assingment, after I changed a line in the small makefile (see Compiling and Using), however, it started to not work, which was weird because the DISPLAY commands + valgrind worked fine for me in the terminal. It may be something with the code I wrote, but it also might just be something weird with the Ubuntu WSL I am using on my computer. I still had fun with this assignment though.
+I think that the system of using a VM was a little weird at first for testing and making sure that things work fast, though I installed git onto the VM to be able to just quickly git pull changes that I made on my local environment and that seemed to work pretty well with me. Also AI was helpful with code itself which is nice for this process too (it also was helpful explaining working with the VM inside of onyx). I think this was an interesting assignment and helped me learn more about working with kernel level code.
 
 ## Compiling and Using
 
-Make the program first using `make`
+First make sure you are in a proper virtual environment. I think that this software is mostly fine but I wouldn't risk just plain out using it on your pc's normal environment.
 
-To run the program (with fltk properly set up) you can just use `make run`
+Inside of the Scanner folder,
 
-If ftlk is not properly set up or not working (which is was I had to deal with a lot) run `DISPLAY= make run`
+first make sure getmaj has writing permission `chmod +x getmaj`,
 
-Note that I also changed in the small makefile `ldflags=-pthread $(shell fltk-config --ldflags) # old: ldflags=-pthread -lX11 -lfltk`, this was able to get the window to actually pop up for me.
+then `make`, `make install`,
+
+then you can run TryScanner with `make try`,
+
+and run the scanner on a system folder with `./TryScanner < /etc/passwd | head -20`.
 
 ## Testing
 
-Run valgrind to test the program and check for leaks
+After making, run `make test`, and test results for the driver will be displayed.
 
-`make`
-
-`DISPLAY = ./vg ./wam`
-
-Or with fltk properly installed (which I had trouble doing) you should be able to run `make valgrind`
+Running memory checks can be sort of done with `for i in 1 2 3; do make install >/dev/null && ./TestScanner | tail -1; done`, then checking the kernel history `sudo dmesg | grep Scanner | tail -20`. Some error messages may appear for invalid ioctl, there is invalid ioctl tests which can explain that.
 
 ## Results
 
-I had a lot of trouble using the fltk resource with this project. I had it running pretty well in the beginning of the project. I do not know what happened, or if there is something weird with the code that I created, but now when I try to run the new window it just creates a blank window.
+View `transcript.txt` for results of me running through this inside of the VM.
 
-Though, when just using the DISPLAY commands, the program is able to run, also running and passing valgrind tests.
+Ultimately I think everything was hopefully okay.
 
 ## References
 
-Gemini was helpful for trying to get the fltk working, and also explaining c library functions/syntax
+Claude was helpful for understanding how to go about working with the scanner and kernel, and it helped with a lot of the tests.

@@ -1,0 +1,129 @@
+Script started on 2026-11-30 16:59:17-07:00 [TERM="xterm" TTY="/dev/pts/1" COLUMNS="158" LINES="40"]
+]0;cs452@qemu:~/cs452-hw5/Scanner[?2004h[cs452@qemu Scanner]$ make clean ^^[K[K&& make
+[?2004l
+make -C /lib/modules/5.11.12-300.fc34.x86_64/build M=/home/cs452/cs452-hw5/Scanner clean
+make[1]: Entering directory '/usr/src/kernels/5.11.12-300.fc34.x86_64'
+  CLEAN   /home/cs452/cs452-hw5/Scanner/Module.symvers
+make[1]: Leaving directory '/usr/src/kernels/5.11.12-300.fc34.x86_64'
+make -C /lib/modules/5.11.12-300.fc34.x86_64/build M=/home/cs452/cs452-hw5/Scanner modules
+make[1]: Entering directory '/usr/src/kernels/5.11.12-300.fc34.x86_64'
+  CC [M]  /home/cs452/cs452-hw5/Scanner/Scanner.o
+  MODPOST /home/cs452/cs452-hw5/Scanner/Module.symvers
+  CC [M]  /home/cs452/cs452-hw5/Scanner/Scanner.mod.o
+  LD [M]  /home/cs452/cs452-hw5/Scanner/Scanner.ko
+  BTF [M] /home/cs452/cs452-hw5/Scanner/Scanner.ko
+Skipping BTF generation for /home/cs452/cs452-hw5/Scanner/Scanner.ko due to unavailability of vmlinux
+make[1]: Leaving directory '/usr/src/kernels/5.11.12-300.fc34.x86_64'
+]0;cs452@qemu:~/cs452-hw5/Scanner[?2004h[cs452@qemu Scanner]$ make install
+[?2004l
+sudo rmmod Scanner.ko || true
+[sudo] password for cs452: 
+sudo insmod Scanner.ko
+sudo rm -f /dev/Scanner || true
+sudo mknod -m a+rw /dev/Scanner c $(./getmaj Scanner) 0
+]0;cs452@qemu:~/cs452-hw5/Scanner[?2004h[cs452@qemu Scanner]$ ls -l /dev/Scanner
+[?2004l
+crw-rw-rw-. 1 root root 240, 0 Nov 30 17:00 [0m[40;33;01m/dev/Scanner[0m
+]0;cs452@qemu:~/cs452-hw5/Scanner[?2004h[cs452@qemu Scanner]$ make test
+[?2004l
+./TestScanner
+PASS basic
+PASS tiny reads
+PASS no separators
+PASS no seps, 1-byte
+PASS token == count
+PASS token > count
+PASS empty data
+PASS only sep
+PASS two seps
+PASS double sep
+PASS leading sep
+PASS trailing sep
+PASS single char
+PASS multi seps
+PASS replaced defaults
+PASS NUL as sep
+PASS NUL in data
+PASS NUL in both
+PASS NUL data, 1-byte
+PASS all NUL data
+PASS 0xff sep
+PASS high data
+PASS default separators
+PASS two opens: a splits on ':'
+PASS two opens: b splits on ','
+PASS writes not cumulative
+PASS rewrite mid-scan
+PASS read before write
+PASS invalid ioctl
+PASS zero-length read
+PASS zero-length data write
+PASS zero-length separator write (no separators)
+PASS separators persist
+PASS large data (100 KB)
+PASS 1000 open/close cycles
+0 failures
+]0;cs452@qemu:~/cs452-hw5/Scanner[?2004h[cs452@qemu Scanner]$ make try
+[?2004l
+gcc -o TryScanner TryScanner.c -Wall -g
+echo "a:b:c" | ./TryScanner
+a
+b
+c
+]0;cs452@qemu:~/cs452-hw5/Scanner[?2004h[cs452@qemu Scanner]$ [7m./TryScanner < /etc/passwd | head -20[27m
+[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C./TryScanner < /etc/passwd | head -20
+[?2004l
+root
+x
+0
+0
+root
+/root
+/bin/bash
+bin
+x
+1
+1
+bin
+/bin
+/sbin/nologin
+daemon
+x
+2
+2
+daemon
+/sbin
+]0;cs452@qemu:~/cs452-hw5/Scanner[?2004h[cs452@qemu Scanner]$ [7mfor i in 1 2 3; do make install >/dev/null && ./TestScanner | tail -1; done[27m
+[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cfor i in 1 2 3; do make install >/dev/null && ./TestScanner | tail -1; done
+[?2004l
+0 failures
+0 failures
+0 failures
+]0;cs452@qemu:~/cs452-hw5/Scanner[?2004h[cs452@qemu Scanner]$ [7msudo dmesg | grep Scanner | tail -20[27m
+[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Csudo dmesg | grep Scanner | tail -20
+[?2004l
+[22221.954450] Scanner: init
+[22222.014467] Scanner: ioctl(): unsupported request 1
+[22222.056381] Scanner: exit
+[22222.083728] Scanner: init
+[22222.143225] Scanner: ioctl(): unsupported request 1
+[22222.187844] Scanner: exit
+[22222.215509] Scanner: init
+[22222.275151] Scanner: ioctl(): unsupported request 1
+[22480.396749] Scanner: exit
+[22480.430085] Scanner: init
+[22512.175149] Scanner: ioctl(): unsupported request 1
+[22536.820591] Scanner: exit
+[22536.850053] Scanner: init
+[22536.914283] Scanner: ioctl(): unsupported request 1
+[22536.956241] Scanner: exit
+[22536.983419] Scanner: init
+[22537.042532] Scanner: ioctl(): unsupported request 1
+[22537.085867] Scanner: exit
+[22537.113070] Scanner: init
+[22537.172985] Scanner: ioctl(): unsupported request 1
+]0;cs452@qemu:~/cs452-hw5/Scanner[?2004h[cs452@qemu Scanner]$ exit
+[?2004l
+exit
+
+Script done on 2026-11-30 17:01:16-07:00 [COMMAND_EXIT_CODE="0"]

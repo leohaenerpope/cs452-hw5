@@ -29,10 +29,11 @@ typedef struct {
 
 static Device device;
 
+// open file and establish mutex
 static int open(struct inode *inode, struct file *filp) {
   File *file=kzalloc(sizeof(*file),GFP_KERNEL);
   if (!file) {
-    printk(KERN_ERR "%s: zmalloc() failed\n",DEVNAME);
+    printk(KERN_ERR "%s: kzalloc() failed\n",DEVNAME);
     return -ENOMEM;
   }
   memcpy(file->sep,device.sep,sizeof(file->sep));
@@ -41,6 +42,7 @@ static int open(struct inode *inode, struct file *filp) {
   return 0;
 }
 
+// releases memory data (from file) when not needed anymore
 static int release(struct inode *inode, struct file *filp) {
   File *file=filp->private_data;
   kfree(file->data);
@@ -49,10 +51,13 @@ static int release(struct inode *inode, struct file *filp) {
   return 0;
 }
 
+// returning one piece (token, separator, done) each time its called
 static ssize_t read(struct file *filp, char __user *buf, size_t count, loff_t *f_pos) {
   File *file=filp->private_data;
   ssize_t ret;
   size_t n=0;
+
+  // making sure mutex is locked
   mutex_lock(&file->lock);
 
   if (count==0) { ret=0; goto out; }
@@ -86,8 +91,11 @@ static ssize_t write(struct file *filp, const char __user *buf,
     size_t count, loff_t *f_pos) {
   File *file=filp->private_data;
   ssize_t ret=count;
+
+  //make sure mutex is locked
   mutex_lock(&file->lock);
 
+  // new table if expect separators, else just do the copy / write out
   if (file->expect_seps) {
     unsigned char newsep[256]={0};
     unsigned char chunk[64];
@@ -132,7 +140,7 @@ out:
   return ret;
 }
 
-
+// just sets expect separators data to 1
 static long ioctl(struct file *filp, unsigned int cmd, unsigned long arg) {
   File *file=filp->private_data;
   if (cmd!=0) {
@@ -154,6 +162,7 @@ static struct file_operations ops={
   .owner=THIS_MODULE
 };
 
+// goes through 
 static int __init my_init(void) {
   const char *defs=" \t\n:";
   int err;
@@ -176,6 +185,7 @@ static int __init my_init(void) {
   return 0;
 }
 
+// (freeing handled with release)
 static void __exit my_exit(void) {
   cdev_del(&device.cdev);
   unregister_chrdev_region(device.devno,1);
